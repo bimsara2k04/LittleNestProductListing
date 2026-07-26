@@ -1,65 +1,228 @@
-import Image from "next/image";
+'use client';
 
-export default function Home() {
+import { useEffect, useRef, useState } from 'react';
+import { useProducts } from '@/hooks/useProducts';
+import { useCategories } from '@/hooks/useCategories';
+import { useWishlist } from '@/hooks/useWishlist';
+import { useDebounce, useIntersection } from '@/hooks/useUtils';
+import { ProductCard } from '@/components/ProductCard';
+import { ProductCardSkeleton } from '@/components/LoadingSkeleton';
+import { SearchBar } from '@/components/SearchBar';
+import { CategoryChip } from '@/components/CategoryChip';
+import { EmptyState, ErrorState } from '@/components/States';
+import { Navbar } from '@/components/Navbar';
+import { Loader2 } from 'lucide-react';
+
+export default function HomePage() {
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('');
+  const debouncedSearch = useDebounce(search, 400);
+
+  const { toggle, isWishlisted } = useWishlist();
+
+  // Products (infinite)
+  const {
+    data,
+    isLoading,
+    isError,
+    error,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+    refetch,
+  } = useProducts(debouncedSearch, category);
+
+  // Categories
+  const { data: categories } = useCategories();
+
+  // Intersection observer sentinel for "load more"
+  const sentinelRef = useIntersection(
+    () => {
+      if (hasNextPage && !isFetchingNextPage) {
+        fetchNextPage();
+      }
+    },
+    { rootMargin: '200px' },
+  );
+
+  const allProducts = data?.pages.flatMap((p) => p.products) ?? [];
+  const total = data?.pages[0]?.total ?? 0;
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <>
+      <Navbar />
+
+      {/* ── Hero ──────────────────────────────────────────────────────── */}
+      <section
+        className="relative overflow-hidden py-16 px-4"
+        style={{
+          background:
+            'radial-gradient(ellipse 80% 60% at 50% -10%, rgba(99,102,241,0.18) 0%, transparent 60%)',
+        }}
+      >
+        <div className="max-w-7xl mx-auto text-center space-y-6">
+          <div
+            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold uppercase tracking-widest"
+            style={{
+              background: 'rgba(99,102,241,0.12)',
+              color: 'var(--color-primary-glow)',
+              border: '1px solid rgba(99,102,241,0.25)',
+            }}
+          >
+            ✦ Powered by DummyJSON
+          </div>
+
+          <h1
+            className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight"
+            style={{ color: 'var(--color-text)' }}
+          >
+            Discover{' '}
+            <span
+              style={{
+                background:
+                  'linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-glow) 100%)',
+                WebkitBackgroundClip: 'text',
+                WebkitTextFillColor: 'transparent',
+              }}
+            >
+              Amazing
+            </span>{' '}
+            Products
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+
+          <p
+            className="text-base sm:text-lg max-w-xl mx-auto"
+            style={{ color: 'var(--color-text-muted)' }}
+          >
+            Browse thousands of products across every category. Search, filter,
+            and save your favourites.
           </p>
+
+          {/* Search */}
+          <div className="flex justify-center pt-2">
+            <SearchBar value={search} onChange={setSearch} />
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+      </section>
+
+      {/* ── Main ──────────────────────────────────────────────────────── */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-24">
+
+        {/* Category chips */}
+        {categories && categories.length > 0 && (
+          <div className="mb-8 overflow-x-auto pb-2">
+            <div className="flex gap-2 w-max">
+              <CategoryChip
+                label="All"
+                slug=""
+                isActive={category === ''}
+                onClick={() => setCategory('')}
+              />
+              {categories.map((cat) => (
+                <CategoryChip
+                  key={cat.slug}
+                  label={cat.name}
+                  slug={cat.slug}
+                  isActive={category === cat.slug}
+                  onClick={setCategory}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Result meta */}
+        {!isLoading && !isError && allProducts.length > 0 && (
+          <p
+            className="text-xs mb-5"
+            style={{ color: 'var(--color-text-dim)' }}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+            Showing{' '}
+            <span style={{ color: 'var(--color-text-muted)' }}>
+              {allProducts.length}
+            </span>{' '}
+            of <span style={{ color: 'var(--color-text-muted)' }}>{total}</span>{' '}
+            products
+            {category && (
+              <>
+                {' '}in{' '}
+                <span
+                  className="capitalize"
+                  style={{ color: 'var(--color-primary-glow)' }}
+                >
+                  {category}
+                </span>
+              </>
+            )}
+            {debouncedSearch && (
+              <>
+                {' '}for{' '}
+                <span style={{ color: 'var(--color-primary-glow)' }}>
+                  &ldquo;{debouncedSearch}&rdquo;
+                </span>
+              </>
+            )}
+          </p>
+        )}
+
+        {/* Error */}
+        {isError && (
+          <ErrorState
+            message={(error as Error)?.message}
+            onRetry={() => refetch()}
+          />
+        )}
+
+        {/* Product grid */}
+        {!isError && (
+          <div
+            id="products-grid"
+            className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4"
+          >
+            {/* Loading skeletons */}
+            {isLoading &&
+              Array.from({ length: 20 }).map((_, i) => (
+                <ProductCardSkeleton key={i} />
+              ))}
+
+            {/* Product cards */}
+            {allProducts.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                isWishlisted={isWishlisted(product.id)}
+                onWishlistToggle={toggle}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Empty state */}
+        {!isLoading && !isError && allProducts.length === 0 && (
+          <EmptyState
+            title="No products found"
+            description={
+              debouncedSearch
+                ? `No results for "${debouncedSearch}". Try a different search term.`
+                : 'No products available in this category.'
+            }
+          />
+        )}
+
+        {/* Load more sentinel */}
+        <div ref={sentinelRef} className="h-1" />
+
+        {/* Fetching next page spinner */}
+        {isFetchingNextPage && (
+          <div className="flex justify-center py-8">
+            <Loader2
+              size={28}
+              className="animate-spin"
+              style={{ color: 'var(--color-primary)' }}
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+          </div>
+        )}
       </main>
-    </div>
+    </>
   );
 }
