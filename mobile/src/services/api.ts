@@ -1,9 +1,9 @@
 import axios from 'axios';
 import { Category, Product, ProductsResponse } from '../types/product';
 
-// Point at your backend when running on the same machine via Expo Go
-// Replace with your LAN IP if testing on a physical device e.g. http://192.168.x.x:4000/api
-const BASE_URL = 'http://localhost:4000/api';
+// LAN IP auto-detected from network — works with Expo Go on physical devices
+// on the same WiFi network. Change this if your IP changes.
+const BASE_URL = 'http://192.168.1.8:4000/api';
 
 const api = axios.create({
   baseURL: BASE_URL,
