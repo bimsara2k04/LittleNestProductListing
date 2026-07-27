@@ -10,7 +10,19 @@ const PORT = process.env.PORT || 4000;
 
 // ── Middleware ────────────────────────────────────────────────────────────────
 app.use(helmet());
-app.use(cors({ origin: ['http://localhost:3000', 'http://localhost:8081'] }));
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests from any localhost port (Next.js dev, Expo web, etc.)
+      // and same-origin requests (origin === undefined)
+      if (!origin || /^http:\/\/localhost:\d+$/.test(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error(`CORS blocked: ${origin}`));
+      }
+    },
+  }),
+);
 app.use(morgan('dev'));
 app.use(express.json());
 
