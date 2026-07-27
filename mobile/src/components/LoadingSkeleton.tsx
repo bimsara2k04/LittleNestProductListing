@@ -37,13 +37,16 @@ export function SkeletonBox({ width = '100%', height = 16, borderRadius = RADIUS
 export function ProductCardSkeleton() {
   return (
     <View style={styles.card}>
-      <SkeletonBox height={160} borderRadius={RADIUS.md} />
-      <View style={{ padding: 10, gap: 8 }}>
-        <SkeletonBox height={12} width="80%" />
-        <SkeletonBox height={10} width="50%" />
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
-          <SkeletonBox height={14} width={60} />
-          <SkeletonBox height={14} width={40} />
+      <SkeletonBox height={125} borderRadius={0} />
+      <View style={{ padding: 8, gap: 5 }}>
+        <SkeletonBox height={12} width="85%" />
+        <SkeletonBox height={12} width="60%" />
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 2, alignItems: 'center' }}>
+          <SkeletonBox height={10} width={45} />
+          <SkeletonBox height={10} width={40} />
+        </View>
+        <View style={{ marginTop: 2 }}>
+          <SkeletonBox height={14} width={55} />
         </View>
       </View>
     </View>

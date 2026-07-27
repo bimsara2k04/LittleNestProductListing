@@ -23,7 +23,7 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <NavigationContainer>
-        <StatusBar style="light" backgroundColor={COLORS.bg} />
+        <StatusBar style="light" />
         <Stack.Navigator
           initialRouteName="ProductList"
           screenOptions={{

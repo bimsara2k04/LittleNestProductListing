@@ -23,7 +23,7 @@ export function ProductImage({ uri, size = 160, borderRadius = RADIUS.md, style 
         <Image
           source={{ uri }}
           style={[
-            StyleSheet.absoluteFillObject,
+            StyleSheet.absoluteFill,
             { opacity: loaded ? 1 : 0 },
           ]}
           resizeMode="contain"

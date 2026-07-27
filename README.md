@@ -1,6 +1,12 @@
-# LittleNest 🛍️
+# LittleNest 🛍️ — Premium Product Browsing Platform
 
-A polished, full-stack **product browsing application** built as an internship showcase. Includes a **Next.js** web app, a **React Native (Expo)** mobile app, and a **Node.js/Express** backend proxy — all powered by the [DummyJSON](https://dummyjson.com) public API.
+[![TypeScript](https://img.shields.io/badge/Language-TypeScript-blue?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
+[![Next.js](https://img.shields.io/badge/Web-Next.js%2014-black?style=for-the-badge&logo=next.dotjs)](https://nextjs.org/)
+[![React Native](https://img.shields.io/badge/Mobile-React%20Native%20(Expo)-61dafb?style=for-the-badge&logo=react)](https://reactnative.dev/)
+[![Node.js](https://img.shields.io/badge/Backend-Node.js%20%2F%20Express-339933?style=for-the-badge&logo=nodedotjs)](https://nodejs.org/)
+[![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)](https://opensource.org/licenses/MIT)
+
+LittleNest is a polished, production-ready, full-stack product browsing platform built as an internship technical showcase. It demonstrates monorepo engineering, type-safe API proxy design, caching state management, and high-fidelity, responsive UI implementations across both Web and Mobile devices.
 
 ---
 
@@ -8,99 +14,103 @@ A polished, full-stack **product browsing application** built as an internship s
 
 ```
 LittleNest/
-├── backend/          # Node.js + Express API proxy (TypeScript)
-├── web/              # Next.js 14 web app (App Router + Tailwind)
-├── mobile/           # React Native Expo app (NativeWind + React Navigation)
-└── package.json      # Root npm workspace config
+├── backend/          # Node.js + Express API proxy (TypeScript, CORS, Helmet)
+├── web/              # Next.js 14 Web App (App Router, Tailwind CSS, TanStack Query)
+├── mobile/           # React Native App (Expo Go, Native Navigation, TanStack Query)
+├── package.json      # Root npm workspace configuration
+└── README.md         # Main project documentation
 ```
 
 ---
 
-## 🚀 Quick Start
+## 🚀 Quick Start (Development)
 
 ### Prerequisites
-- Node.js 18+
-- npm 8+ (workspaces support)
-- Expo CLI (`npm install -g expo-cli`) for mobile
+* **Node.js** v18 or later
+* **npm** v8 or later (for workspaces support)
+* **Expo Go** app installed on your iOS/Android device (to test mobile on physical hardware)
 
-### 1. Install all dependencies
+### 1. Install Dependencies
+Run the following command at the root of the project to install all monorepo dependencies (this automatically handles the web and backend workspaces):
 ```bash
-npm install
-cd mobile && npm install  # Expo managed separately
+npm run install:all
 ```
 
-### 2. Start the backend
-```bash
-npm run dev:backend
-# → http://localhost:4000
+### 2. Configure Environment Variables
+Create a `.env` file in the `backend/` directory:
+```env
+PORT=4000
+NODE_ENV=development
 ```
 
-### 3. Start the web app
-```bash
-npm run dev:web
-# → http://localhost:3000
+Create a `.env.local` file in the `web/` directory:
+```env
+NEXT_PUBLIC_API_URL=http://localhost:4000/api
 ```
 
-### 4. Start the mobile app
+### 3. Run the Entire Stack
+You can start the backend proxy, Next.js web application, and Expo Metro Bundler concurrently with a single root command:
 ```bash
-cd mobile
-npx expo start
+npm run dev:all
 ```
 
-### 5. Run everything at once (web + backend)
-```bash
-npm run dev
-```
+Or start components individually:
+* **Backend:** `npm run dev:backend` (Runs on `http://localhost:4000`)
+* **Web Client:** `npm run dev:web` (Runs on `http://localhost:3000` / `http://localhost:3001` / `http://localhost:3002`)
+* **Mobile Client:** `npm run dev:mobile` (Runs Metro Bundler on `http://localhost:8081`)
 
 ---
 
-## 🔗 API Endpoints (Backend)
+## 🔗 Proxy API Endpoints (Backend)
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/products` | Paginated product list |
-| GET | `/api/products/:id` | Single product details |
-| GET | `/api/products/search?q=` | Search products |
-| GET | `/api/categories` | All categories |
-| GET | `/api/products/category/:slug` | Products by category |
+The Node.js proxy layer aggregates queries to [DummyJSON](https://dummyjson.com), handling caching headers, CORS validation, and error translation.
 
----
-
-## ✨ Features
-
-- **Product Listing** — grid with images, price, rating, and category chips
-- **Product Details** — image gallery, full info, stock badge, related products
-- **Search** — live search with debouncing
-- **Category Filtering** — horizontal scrollable filter tabs
-- **Wishlist** — toggle favorites with localStorage/AsyncStorage persistence
-- **Pagination** — "Load More" on web, infinite scroll on mobile
-- **Loading Skeletons** — shimmer placeholders while fetching
-- **Error Handling** — friendly error states with retry actions
-- **Empty States** — illustrated empty results UI
+| Method | Endpoint | Query Parameters | Description |
+|--------|----------|------------------|-------------|
+| **GET** | `/api/products` | `limit: number`, `skip: number` | Paginated product lists |
+| **GET** | `/api/products/:id` | *None* | Retrieve product detail parameters by ID |
+| **GET** | `/api/products/search` | `q: string`, `limit: number`, `skip: number` | Full-text debounced product query |
+| **GET** | `/api/categories` | *None* | List all category metadata objects |
+| **GET** | `/api/products/category/:slug` | `limit: number`, `skip: number` | Filtered product grid lists by category |
+| **GET** | `/health` | *None* | Service health checklist |
 
 ---
 
-## 🛠️ Tech Stack
+## ✨ Core Features & Technical Implementation
 
-| Layer | Stack |
-|-------|-------|
-| Web | Next.js 14, App Router, Tailwind CSS, TanStack Query |
-| Mobile | Expo SDK 51, NativeWind, React Navigation v6 |
-| Backend | Node.js, Express, TypeScript, Axios |
-| Data | DummyJSON REST API |
+### 🖥️ Next.js Web App
+* **High-Fidelity Glassmorphism UI:** Tailored dark mode system using clean CSS design tokens (`globals.css`), featuring custom font load-outs (Inter), star rating badges, glowing interactive cards, and responsive product grids.
+* **Smart Infinite Scroll:** Utilizes a custom `useIntersection` observer hook to implement seamless scroll loading triggers.
+* **Optimal Card Space Management:** Product cards dynamically compute spacing constraints using a flex column pattern. All row-aligned grid elements align to matching bounds, and bottom pricing elements align uniformly.
+* **Wishlist Persistence:** Full lifecycle wishlist toggle saved in local storage.
+
+### 📱 React Native Mobile App
+* **Native Navigation Stack:** Powered by `@react-navigation/native-stack` featuring hardware-accelerated transitions and native-style animations.
+* **Touch-Optimized Layouts:** Compact, space-efficient `ProductCard` featuring an absolute category tag, wishlist heart toggle, structured metadata, and responsive FlatList grids.
+* **Network Caching:** Integrated `@tanstack/react-query` to share query state and cache product details.
+
+### 🛠️ Key Internship-Ready Implementations
+* **Network Robustness:** Handles API loading transitions using shimmer skeletons (`LoadingSkeleton` & `SkeletonBox`). Includes custom illustrated empty results and full API retry bindings.
+* **Debounced API Queries:** Inputs for search bar queries are throttled with a 400ms debounce buffer hook (`useDebounce`) to avoid hitting public API limits.
+* **Device Interoperability:** Automatically detects system LAN IP so that physical devices running Expo Go on the same WiFi network can immediately reach the Express backend server.
 
 ---
 
-## 📁 Architecture
+## 📁 Repository Design Architecture
 
-Each package follows the same clean architecture pattern:
-
+Every package is modularized according to modern code structure patterns:
 ```
 src/
-├── components/   # Reusable UI components
-├── screens/      # Page-level components (mobile) / app/ (web)
-├── services/     # API service layer
-├── hooks/        # Custom React hooks
-├── types/        # TypeScript type definitions
-└── utils/        # Helper utilities
+├── components/   # Atomic, reusable UI components (ProductCard, RatingBadge, PriceTag)
+├── screens/      # Page/Screen views (Mobile screens or Next.js App Router paths)
+├── services/     # API abstraction layers containing service classes and axios instances
+├── hooks/        # Stateful hooks (useProducts, useWishlist, useDebounce)
+├── types/        # TypeScript schemas and data structures matching DummyJSON
+└── utils/        # Styles, constants, design system themes
 ```
+
+---
+
+## 🛡️ License
+
+This project is licensed under the MIT License - see the LICENSE file for details.

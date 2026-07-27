@@ -36,29 +36,33 @@ export function ProductCard({ product, isWishlisted, onWishlistToggle, onPress }
         onPress={() => onWishlistToggle(product.id)}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
       >
-        <Text style={{ fontSize: 14, color: isWishlisted ? COLORS.danger : COLORS.textDim }}>
+        <Text style={{ fontSize: 13, color: isWishlisted ? COLORS.danger : COLORS.textDim }}>
           {isWishlisted ? '♥' : '♡'}
         </Text>
       </TouchableOpacity>
 
-      {/* Image */}
+      {/* Image container - scaled down to 125px for better spacing */}
       <View style={styles.imageContainer}>
-        <ProductImage uri={product.thumbnail} size={150} borderRadius={0} />
+        <ProductImage uri={product.thumbnail} size={125} borderRadius={0} />
       </View>
 
-      {/* Info */}
+      {/* Info body */}
       <View style={styles.body}>
         <Text style={styles.title} numberOfLines={2}>
           {product.title}
         </Text>
-        {product.brand && (
+        
+        {/* Brand & Rating on the same line to save vertical space */}
+        <View style={styles.metaRow}>
           <Text style={styles.brand} numberOfLines={1}>
-            {product.brand}
+            {product.brand || 'Generic'}
           </Text>
-        )}
+          <RatingBadge rating={product.rating} showCount />
+        </View>
+
+        {/* Footer with full width for PriceTag to prevent wrapping overlap */}
         <View style={styles.footer}>
           <PriceTag price={product.price} discountPercentage={product.discountPercentage} size="sm" />
-          <RatingBadge rating={product.rating} showCount />
         </View>
       </View>
     </TouchableOpacity>
@@ -76,47 +80,63 @@ const styles = StyleSheet.create({
   },
   categoryBadge: {
     position: 'absolute',
-    top: 8,
-    left: 8,
+    top: 6,
+    left: 6,
     zIndex: 10,
-    backgroundColor: 'rgba(99,102,241,0.2)',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
+    backgroundColor: 'rgba(99,102,241,0.25)',
+    paddingHorizontal: 6,
+    paddingVertical: 2,
     borderRadius: 20,
   },
   categoryText: {
-    fontSize: 9,
-    fontWeight: '700',
+    fontSize: 8,
+    fontWeight: '800',
     color: COLORS.primaryGlow,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
   wishBtn: {
     position: 'absolute',
-    top: 8,
-    right: 8,
+    top: 6,
+    right: 6,
     zIndex: 10,
     backgroundColor: 'rgba(13,15,20,0.7)',
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   imageContainer: {
     width: '100%',
-    height: 150,
+    height: 125,
     backgroundColor: COLORS.surface2,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  body: { padding: 10, gap: 4 },
-  title: { fontSize: 12, fontWeight: '600', color: COLORS.text, lineHeight: 17 },
-  brand: { fontSize: 10, color: COLORS.textDim },
-  footer: {
+  body: { padding: 8, gap: 5 },
+  title: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: COLORS.text,
+    lineHeight: 16,
+    height: 32, // Fixed height for 2 lines ensures uniform card layout
+  },
+  metaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 4,
+    gap: 4,
+  },
+  brand: {
+    fontSize: 9,
+    color: COLORS.textDim,
+    flex: 1,
+  },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 2,
   },
 });
+
