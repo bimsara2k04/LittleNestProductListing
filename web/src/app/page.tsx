@@ -1,26 +1,42 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useProducts } from '@/hooks/useProducts';
-import { useCategories } from '@/hooks/useCategories';
 import { useWishlist } from '@/hooks/useWishlist';
 import { useDebounce, useIntersection } from '@/hooks/useUtils';
+import { useMarketplace } from '@/context/MarketplaceContext';
 import { ProductCard } from '@/components/ProductCard';
 import { ProductCardSkeleton } from '@/components/LoadingSkeleton';
-import { SearchBar } from '@/components/SearchBar';
-import { CategoryChip } from '@/components/CategoryChip';
+import { FiltersSidebar, FilterState } from '@/components/FiltersSidebar';
 import { EmptyState, ErrorState } from '@/components/States';
 import { Navbar } from '@/components/Navbar';
-import { Loader2 } from 'lucide-react';
+import { FeaturedHero } from '@/components/FeaturedHero';
+import { CategoryGrid } from '@/components/CategoryGrid';
+import { ToastContainer } from '@/components/ToastContainer';
+import { Loader2, ArrowUpDown, ChevronDown, Check } from 'lucide-react';
 
 export default function HomePage() {
-  const [search, setSearch] = useState('');
-  const [category, setCategory] = useState('');
-  const debouncedSearch = useDebounce(search, 400);
+  const { searchQuery, selectedCategory, addToast } = useMarketplace();
+  const debouncedSearch = useDebounce(searchQuery, 400);
 
-  const { toggle, isWishlisted } = useWishlist();
+  const { toggleWatchlist, isWatchlisted } = useMarketplace();
 
-  // Products (infinite)
+  // Active filters state
+  const [filters, setFilters] = useState<FilterState>({
+    minPrice: '',
+    maxPrice: '',
+    condition: '',
+    format: 'all',
+    shipping: 'all',
+    rating: '',
+    speed: 'all',
+  });
+
+  // Sort state
+  const [sortBy, setSortBy] = useState<'featured' | 'price-asc' | 'price-desc' | 'rating'>('featured');
+  const [showSortDropdown, setShowSortDropdown] = useState(false);
+
+  // Products hook query (Next.js infinite page query)
   const {
     data,
     isLoading,
@@ -30,199 +46,240 @@ export default function HomePage() {
     hasNextPage,
     isFetchingNextPage,
     refetch,
-  } = useProducts(debouncedSearch, category);
+  } = useProducts(debouncedSearch, selectedCategory);
 
-  // Categories
-  const { data: categories } = useCategories();
-
-  // Intersection observer sentinel for "load more"
+  // Intersection sentinel
   const sentinelRef = useIntersection(
     () => {
       if (hasNextPage && !isFetchingNextPage) {
         fetchNextPage();
       }
     },
-    { rootMargin: '200px' },
+    { rootMargin: '250px' }
   );
 
   const allProducts = data?.pages.flatMap((p) => p.products) ?? [];
   const total = data?.pages[0]?.total ?? 0;
 
+  // Apply filters client-side for immediate high-fidelity responses
+  let filteredProducts = allProducts.filter((product) => {
+    // 1. Price filters
+    if (filters.minPrice && product.price < parseFloat(filters.minPrice)) return false;
+    if (filters.maxPrice && product.price > parseFloat(filters.maxPrice)) return false;
+
+    // 2. Condition filter
+    if (filters.condition) {
+      const cond = 
+        product.id % 3 === 0 
+          ? 'Refurbished' 
+          : product.id % 2 === 0 
+            ? 'Used' 
+            : 'New';
+      if (filters.condition === 'Refurbished' && cond !== 'Refurbished') return false;
+      if (filters.condition === 'Used' && cond !== 'Used') return false;
+      if (filters.condition === 'New' && cond !== 'New') return false;
+    }
+
+    // 3. Buying Format filter
+    if (filters.format !== 'all') {
+      const isAuction = product.id % 4 === 0;
+      if (filters.format === 'auction' && !isAuction) return false;
+      if (filters.format === 'buy-now' && isAuction) return false;
+    }
+
+    // 4. Shipping filter (simulated free shipping on items > $50)
+    if (filters.shipping === 'free') {
+      const isFree = product.price > 50;
+      if (!isFree) return false;
+    }
+
+    // 5. Rating filter
+    if (filters.rating) {
+      if (filters.rating === '4.5' && product.rating < 4.5) return false;
+      if (filters.rating === 'top') {
+        const feedback = 95 + ((product.id * 7) % 5) + (product.id % 10) / 10;
+        if (feedback < 98) return false;
+      }
+    }
+
+    // 6. Delivery Speed filter (simulated fast delivery on even IDs)
+    if (filters.speed === 'fast') {
+      const isFast = product.id % 2 === 0;
+      if (!isFast) return false;
+    }
+
+    return true;
+  });
+
+  // Apply sorting client-side
+  if (sortBy === 'price-asc') {
+    filteredProducts = [...filteredProducts].sort((a, b) => a.price - b.price);
+  } else if (sortBy === 'price-desc') {
+    filteredProducts = [...filteredProducts].sort((a, b) => b.price - a.price);
+  } else if (sortBy === 'rating') {
+    filteredProducts = [...filteredProducts].sort((a, b) => b.rating - a.rating);
+  }
+
+  const sortLabelMap = {
+    featured: 'Featured Deals',
+    'price-asc': 'Lowest Price + Shipping',
+    'price-desc': 'Highest Price',
+    rating: 'Best Seller Reviews',
+  };
+
   return (
-    <>
+    <div className="min-h-screen bg-gray-50 flex flex-col justify-between">
       <Navbar />
 
-      {/* ── Hero ──────────────────────────────────────────────────────── */}
-      <section
-        className="relative overflow-hidden py-16 px-4"
-        style={{
-          background:
-            'radial-gradient(ellipse 80% 60% at 50% -10%, rgba(99,102,241,0.18) 0%, transparent 60%)',
-        }}
-      >
-        <div className="max-w-7xl mx-auto text-center space-y-6">
-          <div
-            className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-semibold uppercase tracking-widest"
-            style={{
-              background: 'rgba(99,102,241,0.12)',
-              color: 'var(--color-primary-glow)',
-              border: '1px solid rgba(99,102,241,0.25)',
-            }}
-          >
-            ✦ Powered by DummyJSON
-          </div>
+      {/* Hero promo area, hidden when actively searching/filtering */}
+      {!searchQuery && !selectedCategory && <FeaturedHero />}
 
-          <h1
-            className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight"
-            style={{ color: 'var(--color-text)' }}
-          >
-            Discover{' '}
-            <span
-              style={{
-                background:
-                  'linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-glow) 100%)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-              }}
-            >
-              Amazing
-            </span>{' '}
-            Products
-          </h1>
+      {/* Categories chips icon grid */}
+      <CategoryGrid />
 
-          <p
-            className="text-base sm:text-lg max-w-xl mx-auto"
-            style={{ color: 'var(--color-text-muted)' }}
-          >
-            Browse thousands of products across every category. Search, filter,
-            and save your favourites.
-          </p>
+      {/* Main product catalog container */}
+      <main className="max-w-7xl mx-auto px-4 w-full flex-1 pb-24">
+        <div className="flex flex-col lg:flex-row gap-6 items-start">
+          
+          {/* Filters Sidebar */}
+          <FiltersSidebar 
+            onFiltersChange={setFilters} 
+            activeCategory={selectedCategory} 
+          />
 
-          {/* Search */}
-          <div className="flex justify-center pt-2">
-            <SearchBar value={search} onChange={setSearch} />
+          {/* Right Product Grid Area */}
+          <div className="flex-1 w-full space-y-4">
+            
+            {/* Feed Control Bar: format tabs & sorting selector */}
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-gray-200 rounded-xl p-3.5 shadow-sm">
+              <div className="flex items-center gap-1">
+                {[
+                  { label: 'All Items', value: 'all' },
+                  { label: 'Buy It Now', value: 'buy-now' },
+                  { label: 'Auctions', value: 'auction' },
+                ].map((tab) => (
+                  <button
+                    key={tab.value}
+                    onClick={() => {
+                      setFilters((prev) => ({ ...prev, format: tab.value as any }));
+                      addToast(`Viewing buying format: ${tab.label}`, 'info');
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                      filters.format === tab.value
+                        ? 'bg-blue-50 text-blue-600 border border-blue-200'
+                        : 'text-gray-600 hover:bg-gray-50 border border-transparent'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Sorting selector */}
+              <div className="relative">
+                <button
+                  onClick={() => setShowSortDropdown(!showSortDropdown)}
+                  className="flex items-center gap-1.5 text-xs font-bold text-gray-700 hover:text-blue-600 transition-colors border border-gray-200 rounded-lg px-3 py-1.5 bg-gray-50/50"
+                >
+                  <ArrowUpDown size={13} />
+                  <span>Sort: {sortLabelMap[sortBy]}</span>
+                  <ChevronDown size={12} />
+                </button>
+
+                {showSortDropdown && (
+                  <div className="absolute right-0 mt-2 w-48 bg-white border border-gray-200 rounded-xl shadow-xl z-30 p-1 fade-in">
+                    {(Object.keys(sortLabelMap) as Array<keyof typeof sortLabelMap>).map((opt) => (
+                      <button
+                        key={opt}
+                        onClick={() => {
+                          setSortBy(opt);
+                          setShowSortDropdown(false);
+                        }}
+                        className="w-full flex items-center justify-between text-left text-xs px-3 py-2 rounded-lg hover:bg-gray-50 font-semibold text-gray-700"
+                      >
+                        <span>{sortLabelMap[opt]}</span>
+                        {sortBy === opt && <Check size={12} className="text-blue-600" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Results meta text */}
+            {!isLoading && !isError && filteredProducts.length > 0 && (
+              <p className="text-xs text-gray-400 font-bold">
+                Showing <span className="text-gray-600 font-extrabold">{filteredProducts.length}</span> of{' '}
+                <span className="text-gray-600 font-extrabold">{total}</span> total results
+                {selectedCategory && (
+                  <> in <span className="text-blue-600 capitalize">{selectedCategory.replace('-', ' ')}</span></>
+                )}
+                {searchQuery && (
+                  <> for &ldquo;<span className="text-blue-600">{searchQuery}</span>&rdquo;</>
+                )}
+              </p>
+            )}
+
+            {/* Error handling */}
+            {isError && (
+              <ErrorState
+                message={(error as Error)?.message}
+                onRetry={() => refetch()}
+              />
+            )}
+
+            {/* Product card grid */}
+            {!isError && (
+              <div
+                id="products-grid"
+                className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4"
+              >
+                {/* Skeletons */}
+                {isLoading &&
+                  Array.from({ length: 12 }).map((_, i) => (
+                    <ProductCardSkeleton key={i} />
+                  ))}
+
+                {/* Live mapped product cards */}
+                {!isLoading &&
+                  filteredProducts.map((product) => (
+                    <ProductCard
+                      key={product.id}
+                      product={product}
+                      isWishlisted={isWatchlisted(product.id)}
+                      onWishlistToggle={() => toggleWatchlist(product)}
+                    />
+                  ))}
+              </div>
+            )}
+
+            {/* Empty results view */}
+            {!isLoading && !isError && filteredProducts.length === 0 && (
+              <EmptyState
+                title="No matching listings found"
+                description={
+                  searchQuery
+                    ? `No listings matched "${searchQuery}" with active filters. Try adjusting price sliders or condition formats.`
+                    : 'No listings match these filter selections in this category.'
+                }
+              />
+            )}
+
+            {/* Load more page scroll trigger */}
+            <div ref={sentinelRef} className="h-1.5 w-full" />
+
+            {/* Lazy load spinner */}
+            {isFetchingNextPage && (
+              <div className="flex justify-center py-6">
+                <Loader2 size={24} className="animate-spin text-blue-600" />
+              </div>
+            )}
           </div>
         </div>
-      </section>
-
-      {/* ── Main ──────────────────────────────────────────────────────── */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-24">
-
-        {/* Category chips */}
-        {categories && categories.length > 0 && (
-          <div className="mb-8 overflow-x-auto pb-2">
-            <div className="flex gap-2 w-max">
-              <CategoryChip
-                label="All"
-                slug=""
-                isActive={category === ''}
-                onClick={() => setCategory('')}
-              />
-              {categories.map((cat) => (
-                <CategoryChip
-                  key={cat.slug}
-                  label={cat.name}
-                  slug={cat.slug}
-                  isActive={category === cat.slug}
-                  onClick={setCategory}
-                />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Result meta */}
-        {!isLoading && !isError && allProducts.length > 0 && (
-          <p
-            className="text-xs mb-5"
-            style={{ color: 'var(--color-text-dim)' }}
-          >
-            Showing{' '}
-            <span style={{ color: 'var(--color-text-muted)' }}>
-              {allProducts.length}
-            </span>{' '}
-            of <span style={{ color: 'var(--color-text-muted)' }}>{total}</span>{' '}
-            products
-            {category && (
-              <>
-                {' '}in{' '}
-                <span
-                  className="capitalize"
-                  style={{ color: 'var(--color-primary-glow)' }}
-                >
-                  {category}
-                </span>
-              </>
-            )}
-            {debouncedSearch && (
-              <>
-                {' '}for{' '}
-                <span style={{ color: 'var(--color-primary-glow)' }}>
-                  &ldquo;{debouncedSearch}&rdquo;
-                </span>
-              </>
-            )}
-          </p>
-        )}
-
-        {/* Error */}
-        {isError && (
-          <ErrorState
-            message={(error as Error)?.message}
-            onRetry={() => refetch()}
-          />
-        )}
-
-        {/* Product grid */}
-        {!isError && (
-          <div
-            id="products-grid"
-            className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-4"
-          >
-            {/* Loading skeletons */}
-            {isLoading &&
-              Array.from({ length: 20 }).map((_, i) => (
-                <ProductCardSkeleton key={i} />
-              ))}
-
-            {/* Product cards */}
-            {allProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                isWishlisted={isWishlisted(product.id)}
-                onWishlistToggle={toggle}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* Empty state */}
-        {!isLoading && !isError && allProducts.length === 0 && (
-          <EmptyState
-            title="No products found"
-            description={
-              debouncedSearch
-                ? `No results for "${debouncedSearch}". Try a different search term.`
-                : 'No products available in this category.'
-            }
-          />
-        )}
-
-        {/* Load more sentinel */}
-        <div ref={sentinelRef} className="h-1" />
-
-        {/* Fetching next page spinner */}
-        {isFetchingNextPage && (
-          <div className="flex justify-center py-8">
-            <Loader2
-              size={28}
-              className="animate-spin"
-              style={{ color: 'var(--color-primary)' }}
-            />
-          </div>
-        )}
       </main>
-    </>
+
+      {/* Toast notifications portal */}
+      <ToastContainer />
+    </div>
   );
 }
